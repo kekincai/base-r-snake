@@ -28,7 +28,7 @@ start_snake <- function(width = 26L, height = 18L, delay = 0.16, seed = NULL) {
     window,
     width = width * size,
     height = height * size + panel_height,
-    background = "#020617",
+    background = "#101010",
     highlightthickness = 0
   )
   tcltk::tkpack(canvas, side = "top")

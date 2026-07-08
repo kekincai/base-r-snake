@@ -5,45 +5,42 @@ draw_background <- function(canvas, game, size, panel_height) {
   height_px <- game$height * size
 
   tcltk::tkcreate(canvas, "rectangle", 0, 0, width_px, height_px + panel_height,
-                  fill = "#080014", outline = "")
+                  fill = "#101010", outline = "")
+  # 火焰纹章式战棋网格：每格有微弱地砖明暗，但不做棋盘跳色。
   tcltk::tkcreate(canvas, "rectangle", 0, panel_height, width_px,
-                  height_px + panel_height, fill = "#0b1026", outline = "")
-
-  # 像素风赛博朋克背景：紫蓝暗格 + 霓虹线条，避免纯黑显得空。
-  for (i in seq(0, width_px, by = size * 4L)) {
-    tcltk::tkcreate(canvas, "line", i, panel_height, i + width_px * 0.18,
-                    height_px + panel_height, fill = "#2a145f", width = 1)
-  }
-
-  # 棋盘采用深浅交替的格子，比纯网格更像现代休闲游戏。
+                  height_px + panel_height, fill = "#19180f", outline = "")
+  tile_palette <- c("#1b1a11", "#201e13", "#18170f", "#211f14")
   for (x in seq_len(game$width)) {
     for (y in seq_len(game$height)) {
       p <- board_to_pixel(game, size, x, y)
       y0 <- p[2L] + panel_height
-      color <- if ((x + y) %% 2L == 0L) "#15113a" else "#10102e"
+      color <- tile_palette[((x * 7L + y * 11L) %% length(tile_palette)) + 1L]
       tcltk::tkcreate(canvas, "rectangle", p[1L], y0, p[1L] + size, y0 + size,
-                      fill = color, outline = "#24305f")
+                      fill = color, outline = "#3a3518")
+      tcltk::tkcreate(canvas, "line", p[1L] + 2, y0 + 2,
+                      p[1L] + size - 3, y0 + 2, fill = "#4b431d")
+      tcltk::tkcreate(canvas, "line", p[1L] + 2, y0 + 2,
+                      p[1L] + 2, y0 + size - 3, fill = "#332f17")
     }
   }
 
-  tcltk::tkcreate(canvas, "rectangle", 0, panel_height,
-                  width_px, height_px + panel_height,
-                  outline = "#ff2bd6", width = 5)
-  tcltk::tkcreate(canvas, "rectangle", 2, panel_height + 2,
-                  width_px - 2, height_px + panel_height - 2,
-                  outline = "#00e5ff", width = 3)
-  tcltk::tkcreate(canvas, "line", 0, panel_height + 1,
-                  width_px, panel_height + 1, fill = "#f0abfc", width = 2)
+  # 黄色警戒框和少量品红，形成 2077 式 UI 对比。
+  tcltk::tkcreate(canvas, "rectangle", 3, panel_height + 3,
+                  width_px - 3, height_px + panel_height - 3,
+                  outline = "#fcee09", width = 5)
+  tcltk::tkcreate(canvas, "rectangle", 8, panel_height + 8,
+                  width_px - 8, height_px + panel_height - 8,
+                  outline = "#111111", width = 2)
 }
 
 draw_hud <- function(canvas, game, size, panel_height) {
   width_px <- game$width * size
   tcltk::tkcreate(canvas, "text", 18, 22, anchor = "w",
                   text = paste0("SCORE  ", game$score),
-                  fill = "#67e8f9")
+                  fill = "#fcee09")
   tcltk::tkcreate(canvas, "text", width_px - 18, 22, anchor = "e",
                   text = paste0("BEST  ", game$best_score),
-                  fill = "#f0abfc")
+                  fill = "#fcee09")
 
   hint <- "WASD / arrows turn    P pause    R restart    Q quit"
   if (!isTRUE(game$started)) {
@@ -54,7 +51,7 @@ draw_hud <- function(canvas, game, size, panel_height) {
     hint <- "Game over    Press R to restart"
   }
   tcltk::tkcreate(canvas, "text", width_px / 2, panel_height - 16, anchor = "center",
-                  text = hint, fill = "#e0e7ff")
+                  text = hint, fill = "#d6d3c2")
 }
 
 draw_board_items <- function(canvas, game, size, panel_height) {
@@ -98,9 +95,9 @@ draw_snake_segment_shifted <- function(canvas, game, size, x, y, panel_height, h
   x1 <- p[1L] + size - pad
   y1 <- p[2L] + panel_height + size - pad
 
-  fill <- if (head) "#facc15" else "#00f5d4"
-  edge <- if (head) "#ff2bd6" else "#00b4d8"
-  shine <- if (head) "#fef08a" else "#a5f3fc"
+  fill <- if (head) "#fcee09" else "#d7d10a"
+  edge <- if (head) "#ff003c" else "#6f6a00"
+  shine <- if (head) "#fff76a" else "#fff23d"
 
   draw_shadow(canvas, x0, y0, x1, y1, stipple = "gray50")
   tcltk::tkcreate(canvas, "rectangle", x0, y0, x1, y1,
@@ -124,45 +121,111 @@ draw_snake_segment_shifted <- function(canvas, game, size, x, y, panel_height, h
   }
 }
 
+draw_pixel_word <- function(canvas, word, x, y, scale, fill, shadow = "#ff2bd6") {
+  letters <- list(
+    S = c("11111", "10000", "10000", "11110", "00001", "00001", "11110"),
+    N = c("10001", "11001", "10101", "10011", "10001", "10001", "10001"),
+    A = c("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
+    K = c("10001", "10010", "10100", "11000", "10100", "10010", "10001"),
+    E = c("11111", "10000", "10000", "11110", "10000", "10000", "11111")
+  )
+
+  draw_block <- function(x0, y0, color) {
+    tcltk::tkcreate(canvas, "rectangle", x0, y0, x0 + scale - 1, y0 + scale - 1,
+                    fill = color, outline = "")
+  }
+
+  cursor <- x
+  for (letter in strsplit(word, "")[[1]]) {
+    pattern <- letters[[letter]]
+    for (row in seq_along(pattern)) {
+      bits <- strsplit(pattern[[row]], "")[[1]]
+      for (col in seq_along(bits)) {
+        if (bits[[col]] == "1") {
+          draw_block(cursor + (col - 1L) * scale + 3, y + (row - 1L) * scale + 3, shadow)
+          draw_block(cursor + (col - 1L) * scale, y + (row - 1L) * scale, fill)
+        }
+      }
+    }
+    cursor <- cursor + 6L * scale
+  }
+}
+
 draw_start_screen <- function(canvas, game, size, panel_height) {
   width_px <- game$width * size
   height_px <- game$height * size + panel_height
 
   tcltk::tkcreate(canvas, "rectangle", 0, 0, width_px, height_px,
-                  fill = "#080014", outline = "")
-  for (y in seq(0, height_px, by = 18)) {
-    color <- if ((y / 18) %% 2 == 0) "#120733" else "#0b1026"
-    tcltk::tkcreate(canvas, "rectangle", 0, y, width_px, y + 18,
-                    fill = color, outline = "")
+                  fill = "#101010", outline = "")
+
+  # 首页也采用黑黄工业底色，但保留更大的留白。
+  for (x in seq(0, width_px, by = 30)) {
+    tcltk::tkcreate(canvas, "line", x, 0, x, height_px, fill = "#1d1b12")
   }
-  for (x in seq(0, width_px, by = 64)) {
-    tcltk::tkcreate(canvas, "line", x, 0, x + width_px * 0.2, height_px,
-                    fill = "#25105c", width = 1)
+  for (y in seq(0, height_px, by = 30)) {
+    tcltk::tkcreate(canvas, "line", 0, y, width_px, y, fill = "#1d1b12")
   }
+
   tcltk::tkcreate(canvas, "rectangle", 10, 10, width_px - 10, height_px - 10,
-                  outline = "#ff2bd6", width = 3)
+                  outline = "#fcee09", width = 4)
   tcltk::tkcreate(canvas, "rectangle", 17, 17, width_px - 17, height_px - 17,
-                  outline = "#00e5ff", width = 2)
-  tcltk::tkcreate(canvas, "text", width_px / 2, height_px * 0.24,
-                  text = "S N A K E", fill = "#67e8f9")
-  # 启动画面上的装饰蛇，用基础图形模拟经典游戏封面。
+                  outline = "#ff003c", width = 2)
+
+  draw_pixel_word(canvas, "SNAKE", width_px / 2 - 15L * 9L, height_px * 0.18,
+                  scale = 9L, fill = "#fcee09", shadow = "#ff003c")
+
+  # 启动画面上的蛇也使用方格像素风，和游玩时保持一致。
   xs <- seq(width_px * 0.28, width_px * 0.72, length.out = 9)
   ys <- height_px * 0.52 + sin(seq(0, 2 * pi, length.out = 9)) * 28
-  for (i in seq_along(xs)) {
-    fill <- if (i == length(xs)) "#facc15" else "#00f5d4"
-    tcltk::tkcreate(canvas, "oval", xs[i] - 16, ys[i] - 16,
-                    xs[i] + 16, ys[i] + 16, fill = fill, outline = "#00e5ff", width = 2)
+  block <- 34
+  for (i in seq_len(length(xs) - 1L)) {
+    x0 <- xs[i] - block / 2
+    y0 <- ys[i] - block / 2
+    tcltk::tkcreate(canvas, "rectangle", x0 + 3, y0 + 4,
+                    x0 + block + 3, y0 + block + 4,
+                    fill = "#000000", outline = "", stipple = "gray50")
+    tcltk::tkcreate(canvas, "rectangle", x0, y0, x0 + block, y0 + block,
+                    fill = "#d7d10a", outline = "#6f6a00", width = 2)
+    tcltk::tkcreate(canvas, "line", x0 + 5, y0 + 5,
+                    x0 + block - 6, y0 + 5, fill = "#fff23d", width = 2)
   }
-  tcltk::tkcreate(canvas, "oval", width_px * 0.77 - 12, height_px * 0.52 - 12,
-                  width_px * 0.77 + 12, height_px * 0.52 + 12,
-                  fill = "#ff0054", outline = "#ff8fab", width = 2)
+
+  head_x <- xs[length(xs)] - block / 2
+  head_y <- ys[length(ys)] - block / 2
+  tcltk::tkcreate(canvas, "rectangle", head_x + 3, head_y + 4,
+                  head_x + block + 3, head_y + block + 4,
+                  fill = "#000000", outline = "", stipple = "gray50")
+  tcltk::tkcreate(canvas, "rectangle", head_x, head_y,
+                  head_x + block, head_y + block,
+                  fill = "#fcee09", outline = "#ff003c", width = 3)
+  tcltk::tkcreate(canvas, "line", head_x + 5, head_y + 5,
+                  head_x + block - 7, head_y + 5, fill = "#fef08a", width = 2)
+
+  # 张开的嘴：黑色像素缺口 + 俏皮吐舌头。
+  tcltk::tkcreate(canvas, "polygon",
+                  head_x + block - 2, head_y + 9,
+                  head_x + block + 18, head_y + block / 2,
+                  head_x + block - 2, head_y + block - 9,
+                  fill = "#101010", outline = "#ff003c", width = 2)
+  tcltk::tkcreate(canvas, "line", head_x + block + 7, head_y + block / 2,
+                  head_x + block + 31, head_y + block / 2,
+                  fill = "#ff4d6d", width = 4)
+  tcltk::tkcreate(canvas, "line", head_x + block + 24, head_y + block / 2,
+                  head_x + block + 33, head_y + block / 2 - 7,
+                  fill = "#ff4d6d", width = 3)
+  tcltk::tkcreate(canvas, "oval", head_x + block - 11, head_y + 7,
+                  head_x + block - 5, head_y + 13,
+                  fill = "#111827", outline = "")
+  tcltk::tkcreate(canvas, "oval", head_x + block - 11, head_y + block - 13,
+                  head_x + block - 5, head_y + block - 7,
+                  fill = "#111827", outline = "")
 
   tcltk::tkcreate(canvas, "text", width_px / 2, height_px * 0.72,
                   text = "PRESS SPACE / WASD / ARROWS",
                   fill = "#f8fafc")
   tcltk::tkcreate(canvas, "text", width_px / 2, height_px * 0.80,
                   text = "P PAUSE    R RESTART    Q QUIT",
-                  fill = "#f0abfc")
+                  fill = "#fcee09")
 }
 
 draw_game <- function(canvas, game, size, panel_height) {
