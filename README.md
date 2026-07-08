@@ -1,5 +1,9 @@
 # Snake
 
+![R](https://img.shields.io/badge/R-base%20only-276DC3)
+![No third-party packages](https://img.shields.io/badge/packages-none-111111)
+![License: MIT](https://img.shields.io/badge/license-MIT-fcee09)
+
 一个只使用 base R 与 R 自带 `tcltk` 的实时贪吃蛇小游戏。规则逻辑、绘图和窗口控制分开实现，画面走像素风与 Cyberpunk 2077 风格的黄黑战棋 UI。
 
 ![启动画面](docs/start.png)
